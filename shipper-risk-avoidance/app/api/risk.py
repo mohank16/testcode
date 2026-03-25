@@ -15,17 +15,8 @@ tms = OracleTMSConnector(simulation_mode=True)
 mes = RockwellMESConnector(simulation_mode=True)
 
 
-@router.post("/assess/{order_number}")
-def reassess_order(order_number: str, db: Session = Depends(get_db)):
-    """
-    Re-fetch live data from TMS + MES and recompute risk for a specific order.
-    """
-    order = db.query(TruckOrder).filter(TruckOrder.order_number == order_number).first()
-    if not order:
-        raise HTTPException(status_code=404, detail=f"Order {order_number} not found")
-
-    # Build order dict from DB record
-    order_dict = {
+def _build_order_dict(order: TruckOrder) -> dict:
+    return {
         "order_number": order.order_number,
         "pickup_appointment": order.pickup_appointment.isoformat(),
         "shipper_cancel_rate_90d": order.shipper_cancel_rate_90d,
@@ -36,18 +27,16 @@ def reassess_order(order_number: str, db: Session = Depends(get_db)):
         "carrier_acceptance_rate": order.carrier_acceptance_rate,
     }
 
-    # Fresh MES snapshot
-    mes_snapshot = mes.get_production_status(order.order_number, order.pickup_appointment)
 
-    # Compute risk
-    assessment = assess_risk(order_dict, mes_snapshot)
-
-    # Persist updated scores
+def _persist_assessment(db: Session, order: TruckOrder, assessment, mes_snapshot: dict):
+    """Write computed risk assessment back to DB."""
     order.cancellation_risk_score = assessment.cancellation_risk_score
-    order.reschedule_risk_score = assessment.reschedule_risk_score
-    order.overall_risk_score = assessment.overall_risk_score
-    order.risk_level = assessment.risk_level
-    order.risk_updated_at = assessment.assessed_at
+    order.cancellation_risk_level = assessment.cancellation_risk_level
+    order.reschedule_risk_score   = assessment.reschedule_risk_score
+    order.reschedule_risk_level   = assessment.reschedule_risk_level
+    order.overall_risk_score      = assessment.overall_risk_score
+    order.risk_level              = assessment.risk_level
+    order.risk_updated_at         = assessment.assessed_at
 
     # Replace risk factors
     db.query(RiskFactor).filter(RiskFactor.order_id == order.id).delete()
@@ -60,13 +49,15 @@ def reassess_order(order_number: str, db: Session = Depends(get_db)):
             risk_type=f.risk_type,
             raw_value=f.raw_value,
             normalized_score=f.normalized_score,
-            weight=f.weight,
-            weighted_contribution=f.weighted_contribution,
+            cancel_weight=f.cancel_weight,
+            reschedule_weight=f.reschedule_weight,
+            cancel_contribution=f.cancel_contribution,
+            reschedule_contribution=f.reschedule_contribution,
             description=f.description,
             recommendation=f.recommendation,
         ))
 
-    # Update production snapshot
+    # Replace production snapshot
     db.query(ProductionSnapshot).filter(ProductionSnapshot.order_id == order.id).delete()
     db.add(ProductionSnapshot(
         order_id=order.id,
@@ -87,6 +78,17 @@ def reassess_order(order_number: str, db: Session = Depends(get_db)):
         hours_to_ready=mes_snapshot.get("hours_to_ready"),
     ))
 
+
+@router.post("/assess/{order_number}")
+def reassess_order(order_number: str, db: Session = Depends(get_db)):
+    """Re-fetch live data from TMS + MES and recompute risk for a specific order."""
+    order = db.query(TruckOrder).filter(TruckOrder.order_number == order_number).first()
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order {order_number} not found")
+
+    mes_snapshot = mes.get_production_status(order.order_number, order.pickup_appointment)
+    assessment   = assess_risk(_build_order_dict(order), mes_snapshot)
+    _persist_assessment(db, order, assessment, mes_snapshot)
     db.commit()
 
     return {
@@ -100,27 +102,9 @@ def reassess_order(order_number: str, db: Session = Depends(get_db)):
 def reassess_all(db: Session = Depends(get_db)):
     """Re-assess all open orders in bulk."""
     orders = db.query(TruckOrder).filter(TruckOrder.status != "CANCELLED").all()
-    updated = 0
     for order in orders:
-        order_dict = {
-            "order_number": order.order_number,
-            "pickup_appointment": order.pickup_appointment.isoformat(),
-            "shipper_cancel_rate_90d": order.shipper_cancel_rate_90d,
-            "shipper_reschedule_rate_90d": order.shipper_reschedule_rate_90d,
-            "tender_lead_time_hours": order.tender_lead_time_hours,
-            "modification_count": order.modification_count,
-            "lane_on_time_rate": order.lane_on_time_rate,
-            "carrier_acceptance_rate": order.carrier_acceptance_rate,
-        }
         mes_snapshot = mes.get_production_status(order.order_number, order.pickup_appointment)
-        assessment = assess_risk(order_dict, mes_snapshot)
-
-        order.cancellation_risk_score = assessment.cancellation_risk_score
-        order.reschedule_risk_score = assessment.reschedule_risk_score
-        order.overall_risk_score = assessment.overall_risk_score
-        order.risk_level = assessment.risk_level
-        order.risk_updated_at = assessment.assessed_at
-        updated += 1
-
+        assessment   = assess_risk(_build_order_dict(order), mes_snapshot)
+        _persist_assessment(db, order, assessment, mes_snapshot)
     db.commit()
-    return {"message": f"Re-assessed {updated} orders", "count": updated}
+    return {"message": f"Re-assessed {len(orders)} orders", "count": len(orders)}

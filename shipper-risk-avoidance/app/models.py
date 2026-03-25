@@ -43,11 +43,13 @@ class TruckOrder(Base):
     tender_lead_time_hours = Column(Float, default=72.0)    # how far in advance tendered
     carrier_acceptance_rate = Column(Float, default=0.95)
 
-    # Risk scores (computed)
-    cancellation_risk_score = Column(Float, default=0.0)    # 0.0-1.0
-    reschedule_risk_score = Column(Float, default=0.0)
-    overall_risk_score = Column(Float, default=0.0)
-    risk_level = Column(String(15), default="LOW")           # LOW, MEDIUM, HIGH, CRITICAL
+    # Risk scores (computed) — fully independent per outcome
+    cancellation_risk_score = Column(Float, default=0.0)     # 0.0–1.0  P(cancel)
+    cancellation_risk_level = Column(String(15), default="LOW")
+    reschedule_risk_score = Column(Float, default=0.0)       # 0.0–1.0  P(reschedule)
+    reschedule_risk_level = Column(String(15), default="LOW")
+    overall_risk_score = Column(Float, default=0.0)          # max(cancel, reschedule)
+    risk_level = Column(String(15), default="LOW")           # LOW | MEDIUM | HIGH | CRITICAL
     risk_updated_at = Column(DateTime)
 
     # Relationships
@@ -105,11 +107,13 @@ class RiskFactor(Base):
     factor_category = Column(String(50))     # TMS, MES, CARRIER, LANE
     risk_type = Column(String(20))           # CANCELLATION, RESCHEDULE, BOTH
 
-    # Scoring
+    # Scoring — dual weights for independent cancel / reschedule buckets
     raw_value = Column(Float)
-    normalized_score = Column(Float)         # 0.0-1.0
-    weight = Column(Float)                   # configured weight for this factor
-    weighted_contribution = Column(Float)    # normalized_score * weight
+    normalized_score = Column(Float)         # 0.0–1.0 (factor severity)
+    cancel_weight = Column(Float, default=0.0)
+    reschedule_weight = Column(Float, default=0.0)
+    cancel_contribution = Column(Float, default=0.0)     # normalized_score × cancel_weight
+    reschedule_contribution = Column(Float, default=0.0) # normalized_score × reschedule_weight
 
     description = Column(Text)
     recommendation = Column(Text)

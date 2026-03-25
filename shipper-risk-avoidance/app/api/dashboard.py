@@ -17,7 +17,12 @@ def get_summary(db: Session = Depends(get_db)):
     now = datetime.utcnow()
     orders = db.query(TruckOrder).filter(TruckOrder.status != "CANCELLED").all()
 
+    # Overall distribution (worst-of-two outcome)
     risk_dist = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
+    # Per-outcome distributions
+    cancel_dist     = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
+    reschedule_dist = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
+
     cancel_scores = []
     reschedule_scores = []
     overall_scores = []
@@ -25,8 +30,13 @@ def get_summary(db: Session = Depends(get_db)):
     high_risk_orders = []
 
     for o in orders:
-        level = o.risk_level or "LOW"
-        risk_dist[level] = risk_dist.get(level, 0) + 1
+        level     = o.risk_level              or "LOW"
+        c_level   = o.cancellation_risk_level or "LOW"
+        r_level   = o.reschedule_risk_level   or "LOW"
+        risk_dist[level]        = risk_dist.get(level, 0) + 1
+        cancel_dist[c_level]    = cancel_dist.get(c_level, 0) + 1
+        reschedule_dist[r_level]= reschedule_dist.get(r_level, 0) + 1
+
         cancel_scores.append(o.cancellation_risk_score or 0)
         reschedule_scores.append(o.reschedule_risk_score or 0)
         overall_scores.append(o.overall_risk_score or 0)
@@ -45,17 +55,20 @@ def get_summary(db: Session = Depends(get_db)):
             "pickup_appointment": o.pickup_appointment.isoformat() if o.pickup_appointment else None,
             "hours_to_pickup": round(htp, 1),
             "cancellation_risk_score": o.cancellation_risk_score,
-            "reschedule_risk_score": o.reschedule_risk_score,
-            "overall_risk_score": o.overall_risk_score,
-            "risk_level": o.risk_level,
-            "risk_percentage": round((o.overall_risk_score or 0) * 100, 1),
+            "cancellation_risk_pct":   round((o.cancellation_risk_score or 0) * 100, 1),
+            "cancellation_risk_level": o.cancellation_risk_level,
+            "reschedule_risk_score":   o.reschedule_risk_score,
+            "reschedule_risk_pct":     round((o.reschedule_risk_score or 0) * 100, 1),
+            "reschedule_risk_level":   o.reschedule_risk_level,
+            "overall_risk_score":      o.overall_risk_score,
+            "overall_risk_pct":        round((o.overall_risk_score or 0) * 100, 1),
+            "risk_level":              o.risk_level,
         }
         if level == "CRITICAL":
             critical_orders.append(order_dict)
         elif level == "HIGH":
             high_risk_orders.append(order_dict)
 
-    # Sort by risk score desc
     critical_orders.sort(key=lambda x: -x["overall_risk_score"])
     high_risk_orders.sort(key=lambda x: -x["overall_risk_score"])
 
@@ -64,10 +77,12 @@ def get_summary(db: Session = Depends(get_db)):
 
     return {
         "total_open_orders": n,
-        "risk_distribution": {**risk_dist, "total": n},
-        "avg_cancellation_risk": round(sum(cancel_scores) / n * 100, 1) if n else 0,
-        "avg_reschedule_risk": round(sum(reschedule_scores) / n * 100, 1) if n else 0,
-        "avg_overall_risk": round(sum(overall_scores) / n * 100, 1) if n else 0,
+        "risk_distribution":           {**risk_dist,     "total": n},
+        "cancellation_risk_distribution": {**cancel_dist, "total": n},
+        "reschedule_risk_distribution":   {**reschedule_dist, "total": n},
+        "avg_cancellation_risk": round(sum(cancel_scores)     / n * 100, 1) if n else 0,
+        "avg_reschedule_risk":   round(sum(reschedule_scores) / n * 100, 1) if n else 0,
+        "avg_overall_risk":      round(sum(overall_scores)    / n * 100, 1) if n else 0,
         "critical_orders": critical_orders,
         "high_risk_orders": high_risk_orders[:5],
         "system_health": [

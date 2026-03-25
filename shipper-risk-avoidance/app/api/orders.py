@@ -55,10 +55,14 @@ def list_orders(
             "delivery_appointment": o.delivery_appointment.isoformat() if o.delivery_appointment else None,
             "hours_to_pickup": htp,
             "cancellation_risk_score": o.cancellation_risk_score,
-            "reschedule_risk_score": o.reschedule_risk_score,
-            "overall_risk_score": o.overall_risk_score,
-            "risk_level": o.risk_level,
-            "risk_percentage": round((o.overall_risk_score or 0) * 100, 1),
+            "cancellation_risk_pct":   round((o.cancellation_risk_score or 0) * 100, 1),
+            "cancellation_risk_level": o.cancellation_risk_level,
+            "reschedule_risk_score":   o.reschedule_risk_score,
+            "reschedule_risk_pct":     round((o.reschedule_risk_score or 0) * 100, 1),
+            "reschedule_risk_level":   o.reschedule_risk_level,
+            "overall_risk_score":      o.overall_risk_score,
+            "overall_risk_pct":        round((o.overall_risk_score or 0) * 100, 1),
+            "risk_level":              o.risk_level,
             "risk_updated_at": o.risk_updated_at.isoformat() if o.risk_updated_at else None,
         })
 
@@ -110,28 +114,34 @@ def get_order(order_number: str, db: Session = Depends(get_db)):
         "carrier_acceptance_rate": order.carrier_acceptance_rate,
         "modification_count": order.modification_count,
         "tender_lead_time_hours": order.tender_lead_time_hours,
-        # Risk scores
+        # Risk scores — independent per outcome
         "cancellation_risk_score": order.cancellation_risk_score,
-        "reschedule_risk_score": order.reschedule_risk_score,
-        "overall_risk_score": order.overall_risk_score,
-        "risk_level": order.risk_level,
-        "risk_percentage": round((order.overall_risk_score or 0) * 100, 1),
+        "cancellation_risk_pct":   round((order.cancellation_risk_score or 0) * 100, 1),
+        "cancellation_risk_level": order.cancellation_risk_level,
+        "reschedule_risk_score":   order.reschedule_risk_score,
+        "reschedule_risk_pct":     round((order.reschedule_risk_score or 0) * 100, 1),
+        "reschedule_risk_level":   order.reschedule_risk_level,
+        "overall_risk_score":      order.overall_risk_score,
+        "overall_risk_pct":        round((order.overall_risk_score or 0) * 100, 1),
+        "risk_level":              order.risk_level,
         "risk_updated_at": order.risk_updated_at.isoformat() if order.risk_updated_at else None,
-        # Risk factors breakdown
+        # Risk factors breakdown — with per-outcome contributions
         "risk_factors": [
             {
-                "factor_name": f.factor_name,
-                "factor_category": f.factor_category,
-                "risk_type": f.risk_type,
-                "raw_value": f.raw_value,
-                "normalized_score": f.normalized_score,
-                "score_pct": round((f.normalized_score or 0) * 100, 1),
-                "weight": f.weight,
-                "weighted_contribution": f.weighted_contribution,
-                "description": f.description,
-                "recommendation": f.recommendation,
+                "factor_name":            f.factor_name,
+                "factor_category":        f.factor_category,
+                "risk_type":              f.risk_type,
+                "raw_value":              f.raw_value,
+                "normalized_score":       f.normalized_score,
+                "score_pct":              round((f.normalized_score or 0) * 100, 1),
+                "cancel_weight":          f.cancel_weight,
+                "reschedule_weight":      f.reschedule_weight,
+                "cancel_contribution":    f.cancel_contribution,
+                "reschedule_contribution":f.reschedule_contribution,
+                "description":            f.description,
+                "recommendation":         f.recommendation,
             }
-            for f in sorted(risk_factors, key=lambda x: -(x.weighted_contribution or 0))
+            for f in sorted(risk_factors, key=lambda x: -max(x.cancel_contribution or 0, x.reschedule_contribution or 0))
         ],
         # MES / production snapshot
         "production_snapshot": {

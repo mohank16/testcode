@@ -7,11 +7,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/styles.css">
+  <style>
+    .outcome-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .outcome-card.cancel  { border-top: 3px solid #f97316; }
+    .outcome-card.resched { border-top: 3px solid #6366f1; }
+    .outcome-label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
+      font-weight: 700; margin-bottom: 6px;
+    }
+    .outcome-label.cancel  { color: #f97316; }
+    .outcome-label.resched { color: #6366f1; }
+  </style>
 </head>
 <body>
 <div class="app-shell">
 
-  <!-- ── Top bar ───────────────────────────────────────────────── -->
+  <!-- Top bar -->
   <header class="topbar">
     <div class="logo">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -29,101 +45,110 @@
     <button class="refresh-btn" id="btn-refresh-all" onclick="reassessAllOrders()">Refresh All</button>
   </header>
 
-  <!-- ── Main content ──────────────────────────────────────────── -->
   <main class="main-content">
 
     <div id="main-error" style="display:none;background:var(--high-bg);border:1px solid var(--high);border-radius:8px;padding:12px 16px;margin-bottom:20px;color:var(--high)"></div>
 
     <!-- System health chips -->
-    <div id="sys-health" class="system-health-row">
-      <div class="loading"><div class="loading-spinner"></div></div>
+    <div id="sys-health" class="system-health-row"></div>
+
+    <!-- ── Primary outcome KPIs (two columns) ─────────────────── -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+
+      <!-- Cancellation likelihood -->
+      <div class="outcome-card cancel">
+        <div class="outcome-label cancel">Cancellation Likelihood</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:14px">
+          Probability the truck order is called off entirely
+        </div>
+        <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:40px;font-weight:800;color:#f97316;line-height:1" id="kpi-cancel-pct">—</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px" id="kpi-cancel-dist"></div>
+          </div>
+          <div style="flex:1;min-width:160px">
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">Distribution across open orders</div>
+            <div id="dist-bar-cancel" class="dist-row" style="height:22px"></div>
+            <div id="dist-legend-cancel" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reschedule likelihood -->
+      <div class="outcome-card resched">
+        <div class="outcome-label resched">Reschedule Likelihood</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:14px">
+          Probability the pickup/delivery appointment is pushed
+        </div>
+        <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:40px;font-weight:800;color:#6366f1;line-height:1" id="kpi-resched-pct">—</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px" id="kpi-resched-dist"></div>
+          </div>
+          <div style="flex:1;min-width:160px">
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">Distribution across open orders</div>
+            <div id="dist-bar-resched" class="dist-row" style="height:22px"></div>
+            <div id="dist-legend-resched" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+
     </div>
 
-    <!-- KPI row -->
-    <div class="kpi-grid">
+    <!-- ── Secondary KPIs ──────────────────────────────────────── -->
+    <div class="kpi-grid" style="margin-bottom:20px">
       <div class="kpi-card">
         <div class="kpi-label">Open Orders</div>
         <div class="kpi-value" id="kpi-total">—</div>
         <div class="kpi-sub">Next 7 days</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Critical Risk</div>
+        <div class="kpi-label">Overall Critical</div>
         <div class="kpi-value" id="kpi-critical">—</div>
         <div class="kpi-sub">Immediate action required</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">High Risk</div>
+        <div class="kpi-label">Overall High</div>
         <div class="kpi-value" id="kpi-high">—</div>
         <div class="kpi-sub">Monitor closely</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Avg Cancellation Risk</div>
-        <div class="kpi-value" id="kpi-cancel">—</div>
-        <div class="kpi-sub">Portfolio average</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Avg Reschedule Risk</div>
-        <div class="kpi-value" id="kpi-resched">—</div>
-        <div class="kpi-sub">Portfolio average</div>
-      </div>
-    </div>
-
-    <!-- Risk distribution + timeline side-by-side -->
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
-
-      <!-- Distribution -->
-      <div class="card">
-        <div class="section-header">
-          <div class="section-title">Risk Distribution</div>
-        </div>
-        <div id="dist-bar" class="dist-row"></div>
-        <div id="dist-legend"></div>
-      </div>
-
-      <!-- Data sources -->
-      <div class="card">
-        <div class="section-header">
-          <div class="section-title">Risk Factor Sources</div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
-          <div style="background:var(--surface2);border-radius:8px;padding:12px">
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">TMS / ERP</div>
-            <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:#f97316">Oracle TMS</div>
-            <ul style="font-size:11px;color:var(--text-muted);list-style:none;display:flex;flex-direction:column;gap:3px">
-              <li>✓ Shipper cancel/reschedule history</li>
-              <li>✓ Order lead time</li>
-              <li>✓ Order modification count</li>
-              <li>✓ Lane on-time performance</li>
-              <li>✓ Carrier acceptance rate</li>
-            </ul>
+      <!-- Data source legend -->
+      <div class="kpi-card" style="grid-column:span 2">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#f97316;margin-bottom:6px">CANCELLATION drivers (Oracle TMS)</div>
+            <div style="font-size:11px;color:var(--text-muted);display:flex;flex-direction:column;gap:2px">
+              <span>• Shipper 90-day cancellation rate</span>
+              <span>• Quality hold / First-pass yield</span>
+              <span>• Carrier acceptance rate</span>
+              <span>• Material availability (critical shortfall)</span>
+              <span>• Tender lead time · Order modifications</span>
+            </div>
           </div>
-          <div style="background:var(--surface2);border-radius:8px;padding:12px">
-            <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">MES / Plant Floor</div>
-            <div style="font-size:13px;font-weight:600;margin-bottom:8px;color:#3b82f6">Rockwell FactoryTalk</div>
-            <ul style="font-size:11px;color:var(--text-muted);list-style:none;display:flex;flex-direction:column;gap:3px">
-              <li>✓ Production schedule adherence</li>
-              <li>✓ Equipment OEE score</li>
-              <li>✓ WIP completion vs pickup time</li>
-              <li>✓ Material availability</li>
-              <li>✓ Quality holds / FPY</li>
-              <li>✓ Staffing level</li>
-            </ul>
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#6366f1;margin-bottom:6px">RESCHEDULE drivers (Rockwell MES)</div>
+            <div style="font-size:11px;color:var(--text-muted);display:flex;flex-direction:column;gap:2px">
+              <span>• Shipper 90-day reschedule rate</span>
+              <span>• Production schedule adherence</span>
+              <span>• WIP completion vs pickup time</span>
+              <span>• OEE · Staffing level</span>
+              <span>• Lane reliability · Order modifications</span>
+            </div>
           </div>
         </div>
       </div>
-
     </div>
 
-    <!-- Risk timeline -->
+    <!-- ── Risk timeline ───────────────────────────────────────── -->
     <div class="card" style="margin-bottom:20px">
       <div class="section-header">
-        <div class="section-title">Risk Timeline — Upcoming Pickups</div>
+        <div class="section-title">Upcoming Pickup Risk — Cancel vs Reschedule</div>
         <span class="section-badge">Sorted by pickup time</span>
       </div>
-      <div style="display:grid;grid-template-columns:160px 1fr 120px 90px;gap:12px;margin-bottom:8px;padding:0 0 8px;border-bottom:1px solid var(--border)">
+      <div style="display:grid;grid-template-columns:140px 1fr 1fr 90px;gap:12px;margin-bottom:8px;padding:0 0 8px;border-bottom:1px solid var(--border)">
         <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">Order</div>
-        <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">Overall Risk</div>
-        <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">Lane</div>
+        <div style="font-size:10px;color:#f97316;text-transform:uppercase;font-weight:700">Cancellation</div>
+        <div style="font-size:10px;color:#6366f1;text-transform:uppercase;font-weight:700">Reschedule</div>
         <div style="font-size:10px;color:var(--text-dim);text-transform:uppercase">Level</div>
       </div>
       <div id="timeline" class="timeline-grid">
@@ -131,28 +156,32 @@
       </div>
     </div>
 
-    <!-- Orders table -->
+    <!-- ── Orders table ────────────────────────────────────────── -->
     <div id="orders-section">
       <div class="section-header" style="margin-bottom:12px">
         <div class="section-title">All Open Orders</div>
       </div>
 
       <div class="filter-bar">
-        <button class="filter-btn active" data-level="ALL" onclick="applyFilter('ALL')">All</button>
-        <button class="filter-btn" data-level="CRITICAL" onclick="applyFilter('CRITICAL')" style="color:var(--critical)">Critical</button>
-        <button class="filter-btn" data-level="HIGH" onclick="applyFilter('HIGH')" style="color:var(--high)">High</button>
-        <button class="filter-btn" data-level="MEDIUM" onclick="applyFilter('MEDIUM')" style="color:var(--medium)">Medium</button>
-        <button class="filter-btn" data-level="LOW" onclick="applyFilter('LOW')" style="color:var(--low)">Low</button>
+        <button class="filter-btn active" data-level="ALL"         onclick="applyFilter('ALL')">All</button>
+        <button class="filter-btn" data-level="CANCEL_HIGH"        onclick="applyFilter('CANCEL_HIGH')"   style="color:#f97316">Cancel High+</button>
+        <button class="filter-btn" data-level="RESCHED_HIGH"       onclick="applyFilter('RESCHED_HIGH')"  style="color:#6366f1">Reschedule High+</button>
+        <button class="filter-btn" data-level="CRITICAL"           onclick="applyFilter('CRITICAL')"      style="color:var(--critical)">Overall Critical</button>
+        <button class="filter-btn" data-level="HIGH"               onclick="applyFilter('HIGH')"          style="color:var(--high)">Overall High</button>
+        <button class="filter-btn" data-level="MEDIUM"             onclick="applyFilter('MEDIUM')">Medium</button>
+        <button class="filter-btn" data-level="LOW"                onclick="applyFilter('LOW')">Low</button>
       </div>
 
       <div class="orders-table-wrap">
         <table id="orders-table">
           <thead>
             <tr>
-              <th>Order #</th>
-              <th>Risk Level</th>
-              <th>Overall Risk</th>
-              <th>Cancel / Resched</th>
+              <th>Order</th>
+              <th>
+                <span style="color:#f97316">C</span> Cancellation &nbsp;
+                <span style="color:#6366f1">R</span> Reschedule
+              </th>
+              <th>Overall</th>
               <th>Shipper</th>
               <th>Lane</th>
               <th>Carrier</th>
@@ -161,7 +190,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td colspan="9"><div class="loading"><div class="loading-spinner"></div><br>Loading orders…</div></td></tr>
+            <tr><td colspan="8"><div class="loading"><div class="loading-spinner"></div><br>Loading…</div></td></tr>
           </tbody>
         </table>
       </div>

@@ -71,7 +71,9 @@ def seed():
             modification_count=od["modification_count"],
             tender_lead_time_hours=od["tender_lead_time_hours"],
             cancellation_risk_score=assessment.cancellation_risk_score,
+            cancellation_risk_level=assessment.cancellation_risk_level,
             reschedule_risk_score=assessment.reschedule_risk_score,
+            reschedule_risk_level=assessment.reschedule_risk_level,
             overall_risk_score=assessment.overall_risk_score,
             risk_level=assessment.risk_level,
             risk_updated_at=assessment.assessed_at,
@@ -89,8 +91,10 @@ def seed():
                 risk_type=f.risk_type,
                 raw_value=f.raw_value,
                 normalized_score=f.normalized_score,
-                weight=f.weight,
-                weighted_contribution=f.weighted_contribution,
+                cancel_weight=f.cancel_weight,
+                reschedule_weight=f.reschedule_weight,
+                cancel_contribution=f.cancel_contribution,
+                reschedule_contribution=f.reschedule_contribution,
                 description=f.description,
                 recommendation=f.recommendation,
             ))
@@ -118,9 +122,8 @@ def seed():
         seeded += 1
         print(
             f"  [{assessment.risk_level:8s}] {od['order_number']} | "
-            f"Risk: {assessment.overall_risk_score:.1%} | "
-            f"Cancel: {assessment.cancellation_risk_score:.1%} | "
-            f"Reschedule: {assessment.reschedule_risk_score:.1%}"
+            f"Cancel: {assessment.cancellation_risk_score:.1%} [{assessment.cancellation_risk_level}] | "
+            f"Reschedule: {assessment.reschedule_risk_score:.1%} [{assessment.reschedule_risk_level}]"
         )
 
     # System health records
