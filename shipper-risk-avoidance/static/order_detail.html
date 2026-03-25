@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Detail — Shipper Risk Avoidance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+<div class="app-shell">
+
+  <header class="topbar">
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+      Shipper <span>Risk Avoidance</span>
+    </div>
+    <nav>
+      <a href="/">Dashboard</a>
+    </nav>
+    <button class="refresh-btn" id="btn-reassess" onclick="reassess()">Re-assess</button>
+  </header>
+
+  <main class="main-content">
+    <a href="/" class="back-link">← Back to Dashboard</a>
+
+    <div id="main-error" style="display:none;background:var(--high-bg);border:1px solid var(--high);border-radius:8px;padding:12px 16px;margin-bottom:20px;color:var(--high)"></div>
+
+    <div id="detail-loading" class="loading">
+      <div class="loading-spinner"></div><br>Loading order…
+    </div>
+
+    <div id="detail-content" style="display:none">
+
+      <!-- Header row -->
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:16px">
+        <div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px">Truck Order</div>
+          <div style="font-size:24px;font-weight:800;font-family:var(--mono)" id="d-order-num"></div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+            <span id="d-status-badge"></span>
+            <span id="d-risk-badge"></span>
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:var(--text-muted)">Pickup in</div>
+          <div style="font-size:28px;font-weight:800" id="d-htp"></div>
+          <div style="font-size:11px;color:var(--text-muted)" id="d-pickup-dt"></div>
+        </div>
+      </div>
+
+      <!-- Main 2-col grid -->
+      <div class="detail-grid">
+
+        <!-- Left column -->
+        <div>
+
+          <!-- Score rings -->
+          <div class="card" style="margin-bottom:20px">
+            <div class="section-title" style="margin-bottom:16px">Risk Scores</div>
+            <div style="display:flex;justify-content:space-around;flex-wrap:wrap;gap:16px">
+              <!-- Overall -->
+              <div class="score-ring-wrap">
+                <div class="score-ring">
+                  <svg width="140" height="140" viewBox="0 0 140 140">
+                    <circle cx="70" cy="70" r="58" fill="none" stroke="var(--surface2)" stroke-width="12"/>
+                    <circle id="ring-overall" cx="70" cy="70" r="58" fill="none" stroke-width="12"
+                            stroke-dasharray="364" stroke-dashoffset="364" stroke-linecap="round"/>
+                  </svg>
+                  <div class="score-text">
+                    <div class="score-num" id="ring-overall-num">—</div>
+                    <div class="score-label">OVERALL</div>
+                  </div>
+                </div>
+              </div>
+              <!-- Cancel -->
+              <div class="score-ring-wrap">
+                <div class="score-ring">
+                  <svg width="140" height="140" viewBox="0 0 140 140">
+                    <circle cx="70" cy="70" r="58" fill="none" stroke="var(--surface2)" stroke-width="12"/>
+                    <circle id="ring-cancel" cx="70" cy="70" r="58" fill="none" stroke-width="12"
+                            stroke-dasharray="364" stroke-dashoffset="364" stroke-linecap="round"/>
+                  </svg>
+                  <div class="score-text">
+                    <div class="score-num" id="ring-cancel-num">—</div>
+                    <div class="score-label">CANCEL</div>
+                  </div>
+                </div>
+              </div>
+              <!-- Reschedule -->
+              <div class="score-ring-wrap">
+                <div class="score-ring">
+                  <svg width="140" height="140" viewBox="0 0 140 140">
+                    <circle cx="70" cy="70" r="58" fill="none" stroke="var(--surface2)" stroke-width="12"/>
+                    <circle id="ring-resched" cx="70" cy="70" r="58" fill="none" stroke-width="12"
+                            stroke-dasharray="364" stroke-dashoffset="364" stroke-linecap="round"/>
+                  </svg>
+                  <div class="score-text">
+                    <div class="score-num" id="ring-resched-num">—</div>
+                    <div class="score-label">RESCHEDULE</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Summary -->
+            <div id="d-summary" style="margin-top:16px;padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-muted)"></div>
+          </div>
+
+          <!-- Risk factors breakdown -->
+          <div class="card">
+            <div class="section-header">
+              <div class="section-title">Risk Factor Breakdown</div>
+            </div>
+            <div id="factors-list" class="factor-list" style="margin-top:12px"></div>
+          </div>
+
+        </div>
+
+        <!-- Right column -->
+        <div>
+
+          <!-- Order details -->
+          <div class="card" style="margin-bottom:16px">
+            <div class="section-title" style="margin-bottom:14px">Order Details</div>
+            <div id="order-details-grid"></div>
+          </div>
+
+          <!-- TMS performance -->
+          <div class="card" style="margin-bottom:16px">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+              <div class="section-title">Oracle TMS Metrics</div>
+              <span style="font-size:10px;background:rgba(249,115,22,0.15);color:#f97316;padding:2px 8px;border-radius:4px;font-weight:600">TMS</span>
+            </div>
+            <div id="tms-metrics"></div>
+          </div>
+
+          <!-- MES snapshot -->
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+              <div class="section-title">Rockwell MES Snapshot</div>
+              <span style="font-size:10px;background:rgba(59,130,246,0.15);color:#3b82f6;padding:2px 8px;border-radius:4px;font-weight:600">MES</span>
+            </div>
+            <div id="mes-snapshot" class="mes-grid"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/static/js/api.js"></script>
+<script>
+const RISK_COLORS = { LOW:'#22c55e', MEDIUM:'#f59e0b', HIGH:'#ef4444', CRITICAL:'#dc2626' };
+
+function rc(l) { return RISK_COLORS[l] || '#94a3b8'; }
+
+function badge(label, color) {
+  return `<span class="risk-badge ${label}">${label}</span>`;
+}
+
+function statusBadge(status) {
+  const map = { PENDING:'#94a3b8', CONFIRMED:'#6366f1', IN_TRANSIT:'#22c55e', CANCELLED:'#ef4444' };
+  const col = map[status] || '#94a3b8';
+  return `<span style="background:rgba(148,163,184,0.1);border:1px solid ${col};color:${col};padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600">${status}</span>`;
+}
+
+function setRing(id, numId, score, level) {
+  const pct = Math.round(score * 100);
+  const circ = 2 * Math.PI * 58;
+  const offset = circ * (1 - score);
+  const el = document.getElementById(id);
+  if (el) {
+    el.style.stroke = rc(level);
+    el.style.strokeDashoffset = offset;
+    el.style.transition = 'stroke-dashoffset 0.8s ease';
+  }
+  const numEl = document.getElementById(numId);
+  if (numEl) {
+    numEl.textContent = pct + '%';
+    numEl.style.color = rc(level);
+  }
+}
+
+function renderMetricRow(label, value, color) {
+  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
+    <div style="font-size:12px;color:var(--text-muted)">${label}</div>
+    <div style="font-size:13px;font-weight:600;color:${color || 'var(--text)'}">${value}</div>
+  </div>`;
+}
+
+function riskBarHtml(score, level) {
+  const pct = Math.round(score * 100);
+  return `<div style="display:flex;align-items:center;gap:8px">
+    <div style="flex:1;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden">
+      <div style="width:${pct}%;height:100%;background:${rc(level)};border-radius:3px"></div>
+    </div>
+    <span style="font-size:12px;font-weight:600;color:${rc(level)};min-width:36px;text-align:right">${pct}%</span>
+  </div>`;
+}
+
+function hoursLabel(h) {
+  if (!h && h !== 0) return '—';
+  if (h < 1)  return Math.round(h * 60) + 'm';
+  if (h < 24) return h.toFixed(1) + 'h';
+  return (h/24).toFixed(1) + 'd';
+}
+
+function formatDt(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso + (iso.endsWith('Z') ? '' : 'Z'));
+  return d.toLocaleString('en-US', { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function mesColor(val, goodAbove, badBelow) {
+  if (val === null || val === undefined) return 'var(--text)';
+  if (val >= goodAbove) return RISK_COLORS.LOW;
+  if (val <= badBelow)  return RISK_COLORS.HIGH;
+  return RISK_COLORS.MEDIUM;
+}
+
+async function loadOrder() {
+  const orderNum = location.pathname.split('/').pop();
+  document.title = `${orderNum} — Shipper Risk Avoidance`;
+
+  try {
+    const o = await API.getOrder(orderNum);
+
+    document.getElementById('detail-loading').style.display = 'none';
+    document.getElementById('detail-content').style.display = 'block';
+
+    document.getElementById('d-order-num').textContent = o.order_number;
+    document.getElementById('d-status-badge').innerHTML = statusBadge(o.status);
+    document.getElementById('d-risk-badge').innerHTML = badge(o.risk_level);
+
+    const htp = o.hours_to_pickup || 0;
+    const htpEl = document.getElementById('d-htp');
+    htpEl.textContent = hoursLabel(htp);
+    htpEl.style.color = htp < 12 ? RISK_COLORS.HIGH : htp < 48 ? RISK_COLORS.MEDIUM : 'var(--text)';
+    document.getElementById('d-pickup-dt').textContent = formatDt(o.pickup_appointment);
+
+    // Rings
+    setRing('ring-overall', 'ring-overall-num', o.overall_risk_score, o.risk_level);
+    setRing('ring-cancel',  'ring-cancel-num',  o.cancellation_risk_score, o.risk_level);
+    setRing('ring-resched', 'ring-resched-num', o.reschedule_risk_score, o.risk_level);
+
+    // Summary (derived from top factor)
+    if (o.risk_factors && o.risk_factors.length) {
+      const top = o.risk_factors[0];
+      document.getElementById('d-summary').innerHTML =
+        `<b>Primary driver:</b> ${top.factor_name} — ${top.description}<br>
+         <span style="color:var(--medium)">→ ${top.recommendation}</span>`;
+    }
+
+    // Risk factors
+    const fl = document.getElementById('factors-list');
+    fl.innerHTML = (o.risk_factors || []).map(f => {
+      const pct = Math.round((f.normalized_score || 0) * 100);
+      const fColor = pct >= 70 ? RISK_COLORS.CRITICAL : pct >= 50 ? RISK_COLORS.HIGH : pct >= 25 ? RISK_COLORS.MEDIUM : RISK_COLORS.LOW;
+      return `<div class="factor-item">
+        <div class="factor-header">
+          <span class="factor-name">${f.factor_name}</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="factor-cat">${f.factor_category}</span>
+            <span style="font-size:10px;background:var(--surface);padding:2px 7px;border-radius:4px;color:${fColor};font-weight:700">${pct}%</span>
+          </div>
+        </div>
+        ${riskBarHtml(f.normalized_score || 0, pct >= 70 ? 'CRITICAL' : pct >= 50 ? 'HIGH' : pct >= 25 ? 'MEDIUM' : 'LOW')}
+        <div class="factor-desc" style="margin-top:8px">${f.description}</div>
+        ${f.recommendation ? `<div class="factor-rec">→ ${f.recommendation}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    // Order details
+    document.getElementById('order-details-grid').innerHTML =
+      renderMetricRow('Shipper', o.shipper_name || o.shipper_id) +
+      renderMetricRow('Carrier', o.carrier_name || o.carrier_id || '—') +
+      renderMetricRow('Origin', o.origin_facility || '—') +
+      renderMetricRow('Destination', o.destination || '—') +
+      renderMetricRow('Equipment', o.equipment_type || '—') +
+      renderMetricRow('Commodity', o.commodity || '—') +
+      renderMetricRow('Load Weight', o.load_weight_lbs ? o.load_weight_lbs.toLocaleString() + ' lbs' : '—') +
+      renderMetricRow('Pickup', formatDt(o.pickup_appointment)) +
+      renderMetricRow('Delivery', formatDt(o.delivery_appointment)) +
+      renderMetricRow('Created', formatDt(o.created_at));
+
+    // TMS metrics
+    document.getElementById('tms-metrics').innerHTML =
+      renderMetricRow('Shipper Cancel Rate (90d)',     Math.round((o.shipper_cancel_rate_90d || 0) * 100) + '%',
+        (o.shipper_cancel_rate_90d || 0) > 0.10 ? RISK_COLORS.HIGH : RISK_COLORS.LOW) +
+      renderMetricRow('Shipper Reschedule Rate (90d)', Math.round((o.shipper_reschedule_rate_90d || 0) * 100) + '%',
+        (o.shipper_reschedule_rate_90d || 0) > 0.20 ? RISK_COLORS.HIGH : RISK_COLORS.LOW) +
+      renderMetricRow('Tender Lead Time',              hoursLabel(o.tender_lead_time_hours || 0),
+        (o.tender_lead_time_hours || 0) < 24 ? RISK_COLORS.HIGH : RISK_COLORS.LOW) +
+      renderMetricRow('Order Modifications',           o.modification_count,
+        o.modification_count > 2 ? RISK_COLORS.HIGH : RISK_COLORS.LOW) +
+      renderMetricRow('Lane On-Time Rate',             Math.round((o.lane_on_time_rate || 0) * 100) + '%',
+        (o.lane_on_time_rate || 0) < 0.80 ? RISK_COLORS.HIGH : RISK_COLORS.LOW) +
+      renderMetricRow('Carrier Acceptance Rate',       Math.round((o.carrier_acceptance_rate || 0) * 100) + '%',
+        (o.carrier_acceptance_rate || 0) < 0.80 ? RISK_COLORS.HIGH : RISK_COLORS.LOW);
+
+    // MES snapshot
+    const s = o.production_snapshot;
+    if (s) {
+      document.getElementById('mes-snapshot').innerHTML = [
+        { label: 'Schedule Adherence', value: s.schedule_adherence_pct?.toFixed(1) + '%', good: 95, bad: 75, v: s.schedule_adherence_pct },
+        { label: 'OEE Score',          value: s.oee_score?.toFixed(1) + '%',               good: 85, bad: 60, v: s.oee_score },
+        { label: 'WIP Completion',     value: s.wip_completion_pct?.toFixed(1) + '%',      good: 90, bad: 60, v: s.wip_completion_pct },
+        { label: 'Material Avail.',    value: s.material_availability_pct?.toFixed(1) + '%', good: 95, bad: 80, v: s.material_availability_pct },
+        { label: 'First-Pass Yield',   value: s.first_pass_yield_pct?.toFixed(1) + '%',    good: 95, bad: 80, v: s.first_pass_yield_pct },
+        { label: 'Staffing Level',     value: s.staffing_level_pct?.toFixed(1) + '%',      good: 90, bad: 70, v: s.staffing_level_pct },
+        { label: 'Hours to Ready',     value: hoursLabel(s.hours_to_ready || 0),            good: null },
+        { label: 'Quality Hold',       value: s.quality_hold_active ? '⚠ ACTIVE' : 'Clear', good: null,
+          color: s.quality_hold_active ? RISK_COLORS.CRITICAL : RISK_COLORS.LOW },
+        { label: 'Equip. Downtime',    value: s.equipment_downtime_hours?.toFixed(1) + 'h', good: null,
+          color: s.equipment_downtime_hours > 2 ? RISK_COLORS.HIGH : RISK_COLORS.LOW },
+        { label: 'Maint. Alerts',      value: s.active_maintenance_alerts,                 good: null,
+          color: s.active_maintenance_alerts > 0 ? RISK_COLORS.MEDIUM : RISK_COLORS.LOW },
+      ].map(item => {
+        const col = item.color || (item.good != null ? mesColor(item.v, item.good, item.bad) : 'var(--text)');
+        return `<div class="mes-item">
+          <div class="mes-item-label">${item.label}</div>
+          <div class="mes-item-value" style="color:${col}">${item.value ?? '—'}</div>
+        </div>`;
+      }).join('');
+    } else {
+      document.getElementById('mes-snapshot').innerHTML = '<div style="color:var(--text-muted);font-size:13px">No MES data available</div>';
+    }
+
+  } catch(e) {
+    document.getElementById('detail-loading').style.display = 'none';
+    const errEl = document.getElementById('main-error');
+    errEl.textContent = 'Failed to load order: ' + e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+async function reassess() {
+  const orderNum = location.pathname.split('/').pop();
+  const btn = document.getElementById('btn-reassess');
+  btn.textContent = 'Assessing…';
+  btn.disabled = true;
+  try {
+    await API.reassess(orderNum);
+    await loadOrder();
+  } catch(e) {
+    alert('Error: ' + e.message);
+  } finally {
+    btn.textContent = 'Re-assess';
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadOrder);
+</script>
+</body>
+</html>
